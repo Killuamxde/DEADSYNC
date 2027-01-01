@@ -1,0 +1,67 @@
+name: DEADSYNC Android APK Build
+
+on:
+workflow_dispatch:
+push:
+branches: [ main ]
+paths:
+- 'DEADSYNC_v0.7_PRE_APK_PROGRESS376.zip'
+- '.github/workflows/build-apk-from-archive.yml'
+
+permissions:
+contents: read
+
+jobs:
+build:
+runs-on: ubuntu-latest
+timeout-minutes: 40
+
+steps:
+  - name: Checkout repository
+    uses: actions/checkout@v4
+
+  - name: Extract Progress 376
+    run: |
+      unzip -q DEADSYNC_v0.7_PRE_APK_PROGRESS376.zip -d workspace
+      test -f workspace/deadsync_p374_work/gradlew
+      test -f workspace/deadsync_p374_work/app/build.gradle.kts
+
+  - name: Set up Java
+    uses: actions/setup-java@v4
+    with:
+      distribution: temurin
+      java-version: '17'
+
+  - name: Set up Gradle
+    uses: gradle/actions/setup-gradle@v4
+
+  - name: Set up Android SDK
+    uses: android-actions/setup-android@v3
+
+  - name: Install Android SDK
+    run: sdkmanager 'platform-tools' 'platforms;android-36' 'build-tools;36.0.0'
+
+  - name: Validate project
+    working-directory: workspace/deadsync_p374_work
+    run: |
+      chmod +x gradlew tools/*.sh
+      ./tools/verify-android-project.sh
+      ./tools/verify-android-contracts.sh
+      ./tools/test-android-contracts.sh
+      ./tools/run-pre-apk-validation.sh
+
+  - name: Build APK
+    working-directory: workspace/deadsync_p374_work
+    run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
+
+  - name: Verify APK
+    working-directory: workspace/deadsync_p374_work
+    run: ./tools/verify-apk-artifact.sh app/build/outputs/apk/debug/app-debug.apk
+
+  - name: Upload APK
+    uses: actions/upload-artifact@v4
+    with:
+      name: DEADSYNC-v0.7-debug-APK-Progress376
+      path: workspace/deadsync_p374_work/app/build/outputs/apk/debug/app-debug.apk
+      if-no-files-found: error
+      retention-days: 14
