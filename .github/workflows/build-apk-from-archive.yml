@@ -48,6 +48,17 @@ jobs:
           yes | "$SDKMANAGER" --licenses >/dev/null || true
           "$SDKMANAGER" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
 
+      - name: Fix Compose experimental pointer API annotation
+        working-directory: workspace/deadsync_p374_work
+        shell: bash
+        run: |
+          set -euo pipefail
+          FILE="app/src/main/java/com/deadsync/game/platform/AndroidGameplayTouch.kt"
+          grep -q '^import androidx.compose.ui.ExperimentalComposeUiApi$' "$FILE" || sed -i '/^import androidx.compose.ui.Modifier$/a import androidx.compose.ui.ExperimentalComposeUiApi' "$FILE"
+          grep -q '^@OptIn(ExperimentalComposeUiApi::class)$' "$FILE" || sed -i '/^fun Modifier.deadSyncTouchInput(/i @OptIn(ExperimentalComposeUiApi::class)' "$FILE"
+          grep -q '^@OptIn(ExperimentalComposeUiApi::class)$' "$FILE"
+          grep -q '^import androidx.compose.ui.ExperimentalComposeUiApi$' "$FILE"
+
       - name: Validate project
         working-directory: workspace/deadsync_p374_work
         shell: bash
